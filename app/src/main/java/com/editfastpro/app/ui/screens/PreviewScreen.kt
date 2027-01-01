@@ -148,7 +148,7 @@ fun PreviewScreen(
                 }
 
                 // Live Motion Overlay
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = uiState.showMotionInPreview && activeMotion != null,
                     enter = fadeIn() + scaleIn(),
                     exit = fadeOut(),
@@ -185,7 +185,7 @@ fun PreviewScreen(
                 }
 
                 // Live Arabic Caption Overlay
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = uiState.showCaptionsInPreview && activeCaption != null,
                     enter = fadeIn(),
                     exit = fadeOut(),
