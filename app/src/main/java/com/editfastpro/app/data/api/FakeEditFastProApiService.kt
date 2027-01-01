@@ -14,6 +14,8 @@ import com.editfastpro.app.data.model.SaveCaptionsResponse
 import com.editfastpro.app.data.model.SaveTimelineRequest
 import com.editfastpro.app.data.model.SaveTimelineResponse
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import java.util.UUID
 
 /**
@@ -119,6 +121,11 @@ class FakeEditFastProApiService : EditFastProApiService {
             defaultSecondaryHex = "#00E5FF"
         )
     )
+
+    override suspend fun checkConnection(): Result<String> {
+        delay(250)
+        return Result.success("الوضع التجريبي (Mock) يعمل محلياً")
+    }
 
     override suspend fun uploadVideo(
         localUri: String,
@@ -299,5 +306,15 @@ class FakeEditFastProApiService : EditFastProApiService {
                 )
             }
         )
+    }
+
+    override fun observeExportStatus(jobId: String): Flow<Result<ExportJobResponse>> = flow {
+        while (true) {
+            val res = getExportStatus(jobId)
+            emit(res)
+            val status = res.getOrNull()?.status
+            if (status == "completed" || status == "failed" || res.isFailure) break
+            delay(650L)
+        }
     }
 }

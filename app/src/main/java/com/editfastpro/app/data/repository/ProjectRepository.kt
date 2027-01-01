@@ -11,10 +11,17 @@ import com.editfastpro.app.data.model.MotionTemplateDto
 import com.editfastpro.app.data.model.ProjectDto
 import com.editfastpro.app.data.model.SaveCaptionsRequest
 import com.editfastpro.app.data.model.SaveTimelineRequest
+import kotlinx.coroutines.flow.Flow
 
 class ProjectRepository(
-    private val api: EditFastProApiService
+    private val apiProvider: () -> EditFastProApiService
 ) {
+    private val api: EditFastProApiService
+        get() = apiProvider()
+
+    suspend fun checkConnection(): Result<String> =
+        api.checkConnection()
+
     suspend fun loadProjects(): Result<List<ProjectDto>> =
         api.getProjects().map { it.items }
 
@@ -84,4 +91,7 @@ class ProjectRepository(
 
     suspend fun pollExportStatus(jobId: String): Result<ExportJobResponse> =
         api.getExportStatus(jobId)
+
+    fun observeExportStatus(jobId: String): Flow<Result<ExportJobResponse>> =
+        api.observeExportStatus(jobId)
 }

@@ -3,6 +3,7 @@ package com.editfastpro.app.ui.state
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.editfastpro.app.data.api.AppContainer
+import com.editfastpro.app.data.api.ServerConfig
 import com.editfastpro.app.data.model.CaptionSegmentDto
 import com.editfastpro.app.data.model.CaptionStyleDto
 import com.editfastpro.app.data.model.ExportJobResponse
@@ -68,6 +69,12 @@ data class EditorUiState(
     val exportJob: ExportJobResponse? = null,
     val isExporting: Boolean = false,
 
+    // Server Settings
+    val serverConfig: ServerConfig = AppContainer.serverConfig.value,
+    val isCheckingConnection: Boolean = false,
+    val connectionStatus: String? = null,
+    val connectionSuccess: Boolean? = null,
+
     // Feedback
     val statusMessage: String? = null
 )
@@ -121,6 +128,78 @@ class EditorViewModel(
 
     fun showMessage(msg: String) {
         _uiState.update { it.copy(statusMessage = msg) }
+    }
+
+    fun saveServerConfig(
+        baseUrl: String,
+        wsBaseUrl: String,
+        authToken: String,
+        useMockMode: Boolean
+    ) {
+        val updated = ServerConfig(
+            baseUrl = baseUrl,
+            wsBaseUrl = wsBaseUrl,
+            authToken = authToken,
+            useMockMode = useMockMode
+        )
+        AppContainer.updateServerConfig(updated)
+        _uiState.update {
+            it.copy(
+                serverConfig = AppContainer.serverConfig.value,
+                connectionStatus = null,
+                connectionSuccess = null,
+                statusMessage = if (useMockMode) {
+                    "تم التبديل إلى الوضع التجريبي (Mock)"
+                } else {
+                    "تم حفظ عنوان السيرفر: ${AppContainer.serverConfig.value.normalizedBaseUrl}"
+                }
+            )
+        }
+        loadInitialData()
+    }
+
+    fun testServerConnection(
+        baseUrl: String,
+        wsBaseUrl: String,
+        authToken: String,
+        useMockMode: Boolean
+    ) {
+        val updated = ServerConfig(
+            baseUrl = baseUrl,
+            wsBaseUrl = wsBaseUrl,
+            authToken = authToken,
+            useMockMode = useMockMode
+        )
+        AppContainer.updateServerConfig(updated)
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    serverConfig = AppContainer.serverConfig.value,
+                    isCheckingConnection = true,
+                    connectionStatus = null,
+                    connectionSuccess = null
+                )
+            }
+            repository.checkConnection()
+                .onSuccess { msg ->
+                    _uiState.update {
+                        it.copy(
+                            isCheckingConnection = false,
+                            connectionStatus = msg,
+                            connectionSuccess = true
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isCheckingConnection = false,
+                            connectionStatus = err.message ?: "فشل الاتصال بالسيرفر",
+                            connectionSuccess = false
+                        )
+                    }
+                }
+        }
     }
 
     fun selectProject(project: ProjectDto) {
@@ -515,8 +594,7 @@ class EditorViewModel(
 
     private fun pollExportLoop(jobId: String) {
         exportPollingJob = viewModelScope.launch {
-            while (isActive) {
-                val result = repository.pollExportStatus(jobId)
+            repository.observeExportStatus(jobId).collect { result ->
                 result.onSuccess { job ->
                     _uiState.update {
                         it.copy(
@@ -534,7 +612,6 @@ class EditorViewModel(
                                 }
                             )
                         }
-                        return@launch
                     }
                 }.onFailure { err ->
                     _uiState.update {
@@ -543,9 +620,7 @@ class EditorViewModel(
                             statusMessage = err.message ?: "انقطع الاتصال أثناء متابعة التصدير"
                         )
                     }
-                    return@launch
                 }
-                delay(700L)
             }
         }
     }

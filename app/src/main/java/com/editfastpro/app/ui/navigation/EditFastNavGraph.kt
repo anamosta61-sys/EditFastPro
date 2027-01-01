@@ -1,7 +1,10 @@
 package com.editfastpro.app.ui.navigation
 
+import android.app.DownloadManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -25,6 +28,7 @@ import com.editfastpro.app.ui.screens.ExportScreen
 import com.editfastpro.app.ui.screens.HomeScreen
 import com.editfastpro.app.ui.screens.MotionScreen
 import com.editfastpro.app.ui.screens.PreviewScreen
+import com.editfastpro.app.ui.screens.SettingsScreen
 import com.editfastpro.app.ui.state.EditorViewModel
 import com.editfastpro.app.ui.theme.BgObsidian
 
@@ -35,6 +39,7 @@ object Routes {
     const val MOTION = "motion"
     const val PREVIEW = "preview"
     const val EXPORT = "export"
+    const val SETTINGS = "settings"
 }
 
 @Composable
@@ -81,7 +86,21 @@ fun EditFastNavGraph(
                         },
                         onQuickNavigateCaptions = { navController.navigate(Routes.CAPTIONS) },
                         onQuickNavigateMotion = { navController.navigate(Routes.MOTION) },
-                        onQuickNavigateExport = { navController.navigate(Routes.EXPORT) }
+                        onQuickNavigateExport = { navController.navigate(Routes.EXPORT) },
+                        onOpenSettings = { navController.navigate(Routes.SETTINGS) }
+                    )
+                }
+
+                composable(Routes.SETTINGS) {
+                    SettingsScreen(
+                        uiState = uiState,
+                        onBack = { navController.popBackStack() },
+                        onSaveConfig = { baseUrl, wsBaseUrl, authToken, useMock ->
+                            viewModel.saveServerConfig(baseUrl, wsBaseUrl, authToken, useMock)
+                        },
+                        onTestConnection = { baseUrl, wsBaseUrl, authToken, useMock ->
+                            viewModel.testServerConnection(baseUrl, wsBaseUrl, authToken, useMock)
+                        }
                     )
                 }
 
@@ -166,13 +185,37 @@ fun EditFastNavGraph(
                         onResetExport = viewModel::resetExport,
                         onDownloadClicked = { url ->
                             if (url.isNotBlank()) {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                runCatching { context.startActivity(intent) }
-                                    .onFailure {
-                                        viewModel.showMessage("رابط التحميل جاهز (تجريبي): $url")
+                                val enqueued = runCatching {
+                                    val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                                    val fileName = "EditFastPro_${System.currentTimeMillis()}.mp4"
+                                    val request = DownloadManager.Request(Uri.parse(url))
+                                        .setTitle(fileName)
+                                        .setDescription("تحميل الفيديو من EditFastPro")
+                                        .setNotificationVisibility(
+                                            DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                                        )
+                                        .setDestinationInExternalPublicDir(
+                                            Environment.DIRECTORY_DOWNLOADS,
+                                            fileName
+                                        )
+                                    val token = uiState.serverConfig.authToken.trim()
+                                    if (token.isNotBlank()) {
+                                        request.addRequestHeader("Authorization", "Bearer $token")
                                     }
+                                    dm.enqueue(request)
+                                }.isSuccess
+
+                                if (enqueued) {
+                                    viewModel.showMessage("بدأ تحميل الفيديو إلى مجلد التنزيلات (Downloads)")
+                                } else {
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                    }.onFailure {
+                                        viewModel.showMessage("تعذر فتح رابط التحميل: $url")
+                                    }
+                                }
                             } else {
-                                viewModel.showMessage("سيتم تفعيل التحميل المباشر بعد ربط السيرفر")
+                                viewModel.showMessage("لا يوجد رابط تحميل متاح من السيرفر بعد")
                             }
                         },
                         onShareClicked = { url ->

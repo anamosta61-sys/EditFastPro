@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.VideoCall
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -71,7 +72,8 @@ fun HomeScreen(
     onOpenProject: (ProjectDto) -> Unit,
     onQuickNavigateCaptions: () -> Unit,
     onQuickNavigateMotion: () -> Unit,
-    onQuickNavigateExport: () -> Unit
+    onQuickNavigateExport: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     var selectedRatio by remember { mutableStateOf("9:16") }
 
@@ -132,17 +134,32 @@ fun HomeScreen(
                     )
                 }
 
+                val isMock = uiState.serverConfig.useMockMode
+                val badgeColor = if (isMock) StatusWarning else StatusSuccess
+                val badgeLabel = if (isMock) "Mock" else "سيرفر مباشر"
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = BrandCyan.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, BrandCyan.copy(alpha = 0.5f))
+                    shape = RoundedCornerShape(12.dp),
+                    color = badgeColor.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.55f)),
+                    modifier = Modifier.clickable(onClick = onOpenSettings)
                 ) {
-                    Text(
-                        text = "API Mock",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = BrandCyan,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = badgeLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = badgeColor
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = "إعدادات السيرفر",
+                            tint = badgeColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }

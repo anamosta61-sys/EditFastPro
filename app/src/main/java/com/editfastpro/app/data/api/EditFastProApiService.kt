@@ -11,13 +11,16 @@ import com.editfastpro.app.data.model.SaveCaptionsRequest
 import com.editfastpro.app.data.model.SaveCaptionsResponse
 import com.editfastpro.app.data.model.SaveTimelineRequest
 import com.editfastpro.app.data.model.SaveTimelineResponse
+import kotlinx.coroutines.flow.Flow
 
 /**
- * واجهة الـ API الموحدة بين تطبيق Android والسيرفر.
- * عند جاهزية السيرفر الحقيقي، نفّذ هذه الواجهة في [RemoteEditFastProApiService]
- * واستبدل النسخة الوهمية في [AppContainer].
+ * واجهة الـ API الموحدة بين تطبيق Android والسيرفر الفعلي.
+ * تدعم REST API بالإضافة إلى WebSocket لمتابعة حالة التصدير لحظياً.
  */
 interface EditFastProApiService {
+
+    /** فحص الاتصال بالسيرفر (GET /health أو GET /projects?limit=1) */
+    suspend fun checkConnection(): Result<String>
 
     /** POST /projects/upload (multipart/form-data) */
     suspend fun uploadVideo(
@@ -61,8 +64,13 @@ interface EditFastProApiService {
         request: ExportRequest
     ): Result<ExportJobResponse>
 
-    /** GET /exports/{job_id} */
+    /** GET /exports/{job_id} (HTTP Polling) */
     suspend fun getExportStatus(
         jobId: String
     ): Result<ExportJobResponse>
+
+    /** WebSocket /ws/exports/{job_id} مع الرجوع التلقائي لـ HTTP Polling عند عدم دعم WebSocket */
+    fun observeExportStatus(
+        jobId: String
+    ): Flow<Result<ExportJobResponse>>
 }

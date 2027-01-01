@@ -21,9 +21,9 @@ android {
             useSupportLibrary = true
         }
 
-        // Default backend base URL (override via buildConfigField when integrating real server)
+        // Default backend base URL (can also be changed at runtime inside the app Settings screen)
         buildConfigField("String", "API_BASE_URL", "\"https://api.editfastpro.com/v1\"")
-        buildConfigField("Boolean", "USE_FAKE_API", "true")
+        buildConfigField("Boolean", "USE_FAKE_API", "false")
     }
 
     buildTypes {
@@ -78,6 +78,7 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
