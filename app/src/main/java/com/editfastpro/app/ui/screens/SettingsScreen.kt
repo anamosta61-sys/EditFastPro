@@ -133,7 +133,7 @@ fun SettingsScreen(
                         value = baseUrl,
                         onValueChange = { baseUrl = it },
                         singleLine = true,
-                        placeholder = { Text("https://api.editfastpro.com/v1") },
+                        placeholder = { Text("http://10.68.240.136:3000") },
                         modifier = Modifier.fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = BrandCyan,
@@ -161,7 +161,7 @@ fun SettingsScreen(
                         value = wsBaseUrl,
                         onValueChange = { wsBaseUrl = it },
                         singleLine = true,
-                        placeholder = { Text("wss://api.editfastpro.com/v1") },
+                        placeholder = { Text("ws://10.68.240.136:3000") },
                         modifier = Modifier.fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = BrandViolet,
@@ -257,7 +257,17 @@ fun SettingsScreen(
 
             item {
                 OutlinedButton(
-                    onClick = { onTestConnection(baseUrl, wsBaseUrl, authToken, useMockMode) },
+                    onClick = {
+                        try {
+                            val cleanBase = ServerConfig.sanitizeHttpUrl(baseUrl)
+                            val cleanWs = ServerConfig.sanitizeWsUrl(wsBaseUrl)
+                            baseUrl = cleanBase
+                            wsBaseUrl = cleanWs
+                            onTestConnection(cleanBase, cleanWs, authToken.trim(), useMockMode)
+                        } catch (_: Exception) {
+                            onTestConnection(baseUrl.trim(), wsBaseUrl.trim(), authToken.trim(), useMockMode)
+                        }
+                    },
                     enabled = !uiState.isCheckingConnection,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -287,7 +297,17 @@ fun SettingsScreen(
             GradientPrimaryButton(
                 text = "حفظ الإعدادات وتطبيقها",
                 icon = Icons.Rounded.Save,
-                onClick = { onSaveConfig(baseUrl, wsBaseUrl, authToken, useMockMode) },
+                onClick = {
+                    try {
+                        val cleanBase = ServerConfig.sanitizeHttpUrl(baseUrl)
+                        val cleanWs = ServerConfig.sanitizeWsUrl(wsBaseUrl)
+                        baseUrl = cleanBase
+                        wsBaseUrl = cleanWs
+                        onSaveConfig(cleanBase, cleanWs, authToken.trim(), useMockMode)
+                    } catch (_: Exception) {
+                        onSaveConfig(baseUrl.trim(), wsBaseUrl.trim(), authToken.trim(), useMockMode)
+                    }
+                },
                 brush = Brush.horizontalGradient(listOf(BrandCyan, BrandViolet)),
                 modifier = Modifier
                     .fillMaxWidth()

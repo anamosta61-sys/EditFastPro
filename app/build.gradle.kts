@@ -22,7 +22,7 @@ android {
         }
 
         // Default backend base URL (can also be changed at runtime inside the app Settings screen)
-        buildConfigField("String", "API_BASE_URL", "\"https://api.editfastpro.com/v1\"")
+        buildConfigField("String", "API_BASE_URL", "\"http://10.68.240.136:3000\"")
         buildConfigField("Boolean", "USE_FAKE_API", "false")
     }
 
@@ -79,6 +79,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // Real video playback (Media3 / ExoPlayer)
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-ui:1.4.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

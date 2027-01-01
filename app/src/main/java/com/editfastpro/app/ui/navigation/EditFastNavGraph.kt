@@ -123,7 +123,10 @@ fun EditFastNavGraph(
                         onOpenCaptions = { navController.navigate(Routes.CAPTIONS) },
                         onOpenMotion = { navController.navigate(Routes.MOTION) },
                         onOpenPreview = { navController.navigate(Routes.PREVIEW) },
-                        onOpenExport = { navController.navigate(Routes.EXPORT) }
+                        onOpenExport = { navController.navigate(Routes.EXPORT) },
+                        onPlayerPositionChanged = viewModel::onPlayerPositionChanged,
+                        onPlayerDurationReady = viewModel::onPlayerDurationReady,
+                        onPlayerPlayingChanged = viewModel::onPlayerPlayingChanged
                     )
                 }
 
@@ -166,7 +169,10 @@ fun EditFastNavGraph(
                         onProceedExport = {
                             viewModel.stopPlayback()
                             navController.navigate(Routes.EXPORT)
-                        }
+                        },
+                        onPlayerPositionChanged = viewModel::onPlayerPositionChanged,
+                        onPlayerDurationReady = viewModel::onPlayerDurationReady,
+                        onPlayerPlayingChanged = viewModel::onPlayerPlayingChanged
                     )
                 }
 

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.editfastpro.app.ui.components.EditFastTopBar
+import com.editfastpro.app.ui.components.EditFastVideoPlayer
 import com.editfastpro.app.ui.components.GradientPrimaryButton
 import com.editfastpro.app.ui.components.SectionCard
 import com.editfastpro.app.ui.components.SelectablePill
@@ -83,7 +84,10 @@ fun EditorScreen(
     onOpenCaptions: () -> Unit,
     onOpenMotion: () -> Unit,
     onOpenPreview: () -> Unit,
-    onOpenExport: () -> Unit
+    onOpenExport: () -> Unit,
+    onPlayerPositionChanged: (Long) -> Unit,
+    onPlayerDurationReady: (Long) -> Unit,
+    onPlayerPlayingChanged: (Boolean) -> Unit
 ) {
     val project = uiState.activeProject
     val durationMs = project?.durationMs ?: 42_500L
@@ -155,13 +159,28 @@ fun EditorScreen(
                                 colors = listOf(Color(0xFF1A1538), Color(0xFF0C1726), Color(0xFF0E0F19))
                             )
                         )
-                        .padding(16.dp)
                 ) {
+                    val resolvedVideoUrl = uiState.serverConfig.resolveMediaUrl(project?.videoUrl)
+                    EditFastVideoPlayer(
+                        videoUrl = resolvedVideoUrl,
+                        isPlaying = uiState.isPlaying,
+                        currentTimeMs = uiState.currentTimeMs,
+                        playbackSpeed = uiState.playbackSpeed,
+                        volume = uiState.volume,
+                        onPositionChanged = onPlayerPositionChanged,
+                        onDurationReady = onPlayerDurationReady,
+                        onIsPlayingChanged = onPlayerPlayingChanged,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable(onClick = onTogglePlay)
+                    )
+
                     // Top indicators
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .align(Alignment.TopCenter),
+                            .align(Alignment.TopCenter)
+                            .padding(14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Surface(
@@ -218,29 +237,19 @@ fun EditorScreen(
                                 }
                             }
                         }
-                    } else {
-                        Column(
-                            modifier = Modifier.align(Alignment.Center),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Icon(
-                                imageVector = if (uiState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = null,
-                                tint = Color.White.copy(alpha = 0.8f),
-                                modifier = Modifier
-                                    .size(54.dp)
-                                    .clip(CircleShape)
-                                    .background(BrandViolet.copy(alpha = 0.45f))
-                                    .clickable(onClick = onTogglePlay)
-                                    .padding(10.dp)
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "معاينة الكانفاس (Placeholder)",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TextSecondary
-                            )
-                        }
+                    } else if (!uiState.isPlaying) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = "تشغيل",
+                            tint = Color.White.copy(alpha = 0.9f),
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(BrandViolet.copy(alpha = 0.55f))
+                                .clickable(onClick = onTogglePlay)
+                                .padding(10.dp)
+                        )
                     }
 
                     // Active Arabic Caption preview
@@ -250,7 +259,7 @@ fun EditorScreen(
                             color = Color.Black.copy(alpha = 0.65f),
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
-                                .padding(bottom = 8.dp)
+                                .padding(bottom = 14.dp, start = 12.dp, end = 12.dp)
                         ) {
                             Text(
                                 text = activeCaption.text,

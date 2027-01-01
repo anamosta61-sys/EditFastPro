@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.editfastpro.app.ui.components.EditFastTopBar
+import com.editfastpro.app.ui.components.EditFastVideoPlayer
 import com.editfastpro.app.ui.components.GradientPrimaryButton
 import com.editfastpro.app.ui.components.SelectablePill
 import com.editfastpro.app.ui.components.formatTimeMs
@@ -67,7 +68,10 @@ fun PreviewScreen(
     onSeek: (Long) -> Unit,
     onToggleCaptions: () -> Unit,
     onToggleMotion: () -> Unit,
-    onProceedExport: () -> Unit
+    onProceedExport: () -> Unit,
+    onPlayerPositionChanged: (Long) -> Unit,
+    onPlayerDurationReady: (Long) -> Unit,
+    onPlayerPlayingChanged: (Boolean) -> Unit
 ) {
     val durationMs = uiState.activeProject?.durationMs ?: 42_500L
     val activeCaption = uiState.captions.firstOrNull {
@@ -113,13 +117,26 @@ fun PreviewScreen(
                             colors = listOf(Color(0xFF211A4A), Color(0xFF0B1C2E), Color(0xFF0A0B10))
                         )
                     )
-                    .padding(20.dp)
             ) {
+                val resolvedVideoUrl = uiState.serverConfig.resolveMediaUrl(uiState.activeProject?.videoUrl)
+                EditFastVideoPlayer(
+                    videoUrl = resolvedVideoUrl,
+                    isPlaying = uiState.isPlaying,
+                    currentTimeMs = uiState.currentTimeMs,
+                    playbackSpeed = uiState.playbackSpeed,
+                    volume = uiState.volume,
+                    onPositionChanged = onPlayerPositionChanged,
+                    onDurationReady = onPlayerDurationReady,
+                    onIsPlayingChanged = onPlayerPlayingChanged,
+                    modifier = Modifier.fillMaxSize()
+                )
+
                 // Top Info
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .align(Alignment.TopCenter),
+                        .align(Alignment.TopCenter)
+                        .padding(16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Surface(

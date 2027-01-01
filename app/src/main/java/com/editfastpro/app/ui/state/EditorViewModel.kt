@@ -136,26 +136,36 @@ class EditorViewModel(
         authToken: String,
         useMockMode: Boolean
     ) {
-        val updated = ServerConfig(
-            baseUrl = baseUrl,
-            wsBaseUrl = wsBaseUrl,
-            authToken = authToken,
+        val validated = ServerConfig.validateAndBuild(
+            rawBaseUrl = baseUrl,
+            rawWsBaseUrl = wsBaseUrl,
+            rawAuthToken = authToken,
             useMockMode = useMockMode
         )
-        AppContainer.updateServerConfig(updated)
-        _uiState.update {
-            it.copy(
-                serverConfig = AppContainer.serverConfig.value,
-                connectionStatus = null,
-                connectionSuccess = null,
-                statusMessage = if (useMockMode) {
-                    "تم التبديل إلى الوضع التجريبي (Mock)"
-                } else {
-                    "تم حفظ عنوان السيرفر: ${AppContainer.serverConfig.value.normalizedBaseUrl}"
-                }
-            )
+        validated.onSuccess { updated ->
+            AppContainer.updateServerConfig(updated)
+            _uiState.update {
+                it.copy(
+                    serverConfig = AppContainer.serverConfig.value,
+                    connectionStatus = null,
+                    connectionSuccess = null,
+                    statusMessage = if (useMockMode) {
+                        "تم التبديل إلى الوضع التجريبي (Mock)"
+                    } else {
+                        "تم حفظ عنوان السيرفر: ${AppContainer.serverConfig.value.normalizedBaseUrl}"
+                    }
+                )
+            }
+            loadInitialData()
+        }.onFailure { err ->
+            _uiState.update {
+                it.copy(
+                    connectionStatus = err.message ?: "صيغة الرابط غير صحيحة",
+                    connectionSuccess = false,
+                    statusMessage = err.message ?: "صيغة الرابط غير صحيحة"
+                )
+            }
         }
-        loadInitialData()
     }
 
     fun testServerConnection(
@@ -164,12 +174,22 @@ class EditorViewModel(
         authToken: String,
         useMockMode: Boolean
     ) {
-        val updated = ServerConfig(
-            baseUrl = baseUrl,
-            wsBaseUrl = wsBaseUrl,
-            authToken = authToken,
+        val validated = ServerConfig.validateAndBuild(
+            rawBaseUrl = baseUrl,
+            rawWsBaseUrl = wsBaseUrl,
+            rawAuthToken = authToken,
             useMockMode = useMockMode
         )
+        val updated = validated.getOrElse { err ->
+            _uiState.update {
+                it.copy(
+                    isCheckingConnection = false,
+                    connectionStatus = err.message ?: "صيغة الرابط غير صحيحة",
+                    connectionSuccess = false
+                )
+            }
+            return
+        }
         AppContainer.updateServerConfig(updated)
         viewModelScope.launch {
             _uiState.update {
@@ -258,12 +278,42 @@ class EditorViewModel(
     // ---- Timeline Controls ----
 
     fun seekTo(timeMs: Long) {
-        val max = _uiState.value.activeProject?.durationMs ?: 42_500L
+        val max = (_uiState.value.activeProject?.durationMs ?: 42_500L).coerceAtLeast(1000L)
         _uiState.update { it.copy(currentTimeMs = timeMs.coerceIn(0L, max)) }
     }
 
+    fun onPlayerPositionChanged(positionMs: Long) {
+        _uiState.update { state ->
+            val max = state.activeProject?.durationMs?.takeIf { it > 0L } ?: positionMs.coerceAtLeast(1000L)
+            state.copy(currentTimeMs = positionMs.coerceIn(0L, max))
+        }
+    }
+
+    fun onPlayerDurationReady(durationMs: Long) {
+        if (durationMs <= 0L) return
+        _uiState.update { state ->
+            val proj = state.activeProject
+            val updatedProj = proj?.copy(durationMs = durationMs)
+            val newTrimEnd = if (state.trimEndMs <= 0L || state.trimEndMs > durationMs || state.trimEndMs == (proj?.durationMs ?: 0L)) {
+                durationMs
+            } else {
+                state.trimEndMs
+            }
+            state.copy(
+                activeProject = updatedProj,
+                trimEndMs = newTrimEnd
+            )
+        }
+    }
+
+    fun onPlayerPlayingChanged(playing: Boolean) {
+        if (_uiState.value.isPlaying != playing) {
+            _uiState.update { it.copy(isPlaying = playing) }
+        }
+    }
+
     fun updateTrimRange(startMs: Long, endMs: Long) {
-        val duration = _uiState.value.activeProject?.durationMs ?: 42_500L
+        val duration = (_uiState.value.activeProject?.durationMs ?: 42_500L).coerceAtLeast(1000L)
         val safeStart = startMs.coerceIn(0L, (duration - 1000L).coerceAtLeast(0L))
         val safeEnd = endMs.coerceIn((safeStart + 1000L).coerceAtMost(duration), duration)
         _uiState.update { it.copy(trimStartMs = safeStart, trimEndMs = safeEnd) }
@@ -290,10 +340,17 @@ class EditorViewModel(
     }
 
     fun togglePlayback() {
-        if (_uiState.value.isPlaying) {
-            stopPlayback()
+        val hasRealVideo = !_uiState.value.activeProject?.videoUrl.isNullOrBlank()
+        if (hasRealVideo) {
+            playbackJob?.cancel()
+            playbackJob = null
+            _uiState.update { it.copy(isPlaying = !it.isPlaying) }
         } else {
-            startPlayback()
+            if (_uiState.value.isPlaying) {
+                stopPlayback()
+            } else {
+                startPlayback()
+            }
         }
     }
 

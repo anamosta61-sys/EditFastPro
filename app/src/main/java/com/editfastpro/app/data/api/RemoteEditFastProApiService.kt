@@ -282,37 +282,49 @@ class RemoteEditFastProApiService(
             }
         }
 
-        val wsRequest = Request.Builder()
-            .url(wsUrl)
-            .withCommonHeaders()
-            .build()
+        val wsRequest = runCatching {
+            Request.Builder()
+                .url(wsUrl)
+                .withCommonHeaders()
+                .build()
+        }.getOrElse {
+            startHttpPollingFallback()
+            awaitClose { finished = true }
+            return@callbackFlow
+        }
 
-        val webSocket: WebSocket = client.newWebSocket(wsRequest, object : WebSocketListener() {
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                runCatching {
-                    json.decodeFromString<ExportJobResponse>(text)
-                }.onSuccess { job ->
-                    trySend(Result.success(job))
-                    if (job.status == "completed" || job.status == "failed") {
-                        finished = true
-                        webSocket.close(1000, "done")
-                        close()
+        val webSocket: WebSocket = runCatching {
+            client.newWebSocket(wsRequest, object : WebSocketListener() {
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    runCatching {
+                        json.decodeFromString<ExportJobResponse>(text)
+                    }.onSuccess { job ->
+                        trySend(Result.success(job))
+                        if (job.status == "completed" || job.status == "failed") {
+                            finished = true
+                            webSocket.close(1000, "done")
+                            close()
+                        }
                     }
                 }
-            }
 
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                // Gracefully fall back to HTTP polling if WebSocket endpoint is unavailable
-                startHttpPollingFallback()
-            }
-
-            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                webSocket.close(1000, null)
-                if (!finished) {
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                    // Gracefully fall back to HTTP polling if WebSocket endpoint is unavailable
                     startHttpPollingFallback()
                 }
-            }
-        })
+
+                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                    webSocket.close(1000, null)
+                    if (!finished) {
+                        startHttpPollingFallback()
+                    }
+                }
+            })
+        }.getOrElse {
+            startHttpPollingFallback()
+            awaitClose { finished = true }
+            return@callbackFlow
+        }
 
         awaitClose {
             finished = true

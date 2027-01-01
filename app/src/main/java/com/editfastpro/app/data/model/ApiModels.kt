@@ -20,12 +20,12 @@ data class ApiErrorBody(
 
 @Serializable
 data class ProjectDto(
-    @SerialName("project_id") val projectId: String,
-    val title: String,
-    val status: String,
-    @SerialName("video_url") val videoUrl: String,
+    @SerialName("project_id") val projectId: String = "",
+    val title: String = "مشروع بدون عنوان",
+    val status: String = "draft",
+    @SerialName("video_url") val videoUrl: String = "",
     @SerialName("thumbnail_url") val thumbnailUrl: String? = null,
-    @SerialName("duration_ms") val durationMs: Long,
+    @SerialName("duration_ms") val durationMs: Long = 0L,
     val width: Int = 1080,
     val height: Int = 1920,
     val fps: Int = 30,
